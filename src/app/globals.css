@@ -1,26 +1,162 @@
 @import "tailwindcss";
 
+/* `dark:` follows the data-theme toggle, not the OS setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Theme tokens. Light is the default; [data-theme="dark"] on <html> switches (see ThemeToggle). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #eef1f6;
+  --surface: #ffffff;
+  --surface-2: #f3f5f9;
+  --line: #d5dbe5;
+  --ink: #0f172a;
+  --muted: #3f4a5c;
+  --faint: #6b7587;
+  --accent: #2563eb;
+  --on-accent: #ffffff;
+  --accent-soft: #eaf1ff;
+  --accent-ink: #1d4ed8;
+  --track: #dfe4ec;
+  --chip: #e4e9f1;
+  --chip-ink: #1e293b;
+  --today: #f3f7ff;
+  --out: #f8fafc;
+  --glow: rgba(37, 99, 235, 0.12);
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 14px -6px rgba(15, 23, 42, 0.12);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0a0e18;
+  --surface: #111827;
+  --surface-2: #161f33;
+  --line: #222c42;
+  --ink: #e6eaf2;
+  --muted: #9aa5ba;
+  --faint: #6b7690;
+  --accent: #5b8def;
+  --on-accent: #0a0e18;
+  --accent-soft: #172443;
+  --accent-ink: #a9c4ff;
+  --track: #222c42;
+  --chip: #1b2540;
+  --chip-ink: #c7d4f0;
+  --today: #121c33;
+  --out: #0d1322;
+  --glow: rgba(91, 141, 239, 0.22);
+  --card-shadow: none;
+
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-track: var(--track);
+  --color-chip: var(--chip);
+  --color-chip-ink: var(--chip-ink);
+  --color-today: var(--today);
+  --color-out: var(--out);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  font-size: 15px;
 }
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
+/* soft ambient glow behind the content */
+body::before {
+  content: "";
+  position: fixed;
+  top: -20%;
+  right: -10%;
+  width: 60vw;
+  height: 60vh;
+  background: radial-gradient(closest-side, var(--glow), transparent);
+  pointer-events: none;
+  z-index: -1;
+  animation: drift 18s ease-in-out infinite alternate;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* ---------- motion ---------- */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes ping-ring {
+  0% { box-shadow: 0 0 0 0 var(--ring, rgba(37, 99, 235, 0.5)); }
+  80%, 100% { box-shadow: 0 0 0 7px transparent; }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+@keyframes drift {
+  to { transform: translate(-8vw, 10vh) scale(1.1); }
+}
+@keyframes backdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.fade-in { animation: fade-in 0.35s ease both; }
+/* stagger children: set style={{"--i": n}} on each */
+.stagger > * { animation: fade-in 0.4s ease both; animation-delay: calc(var(--i, 0) * 45ms); }
+.pop { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.backdrop { animation: backdrop 0.2s ease both; }
+.grow-x { transform-origin: left; animation: grow-x 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.ping { animation: ping-ring 1.8s ease-out infinite; }
+.ping-red { --ring: rgba(239, 68, 68, 0.55); animation: ping-ring 1.6s ease-out infinite; }
+.ping-amber { --ring: rgba(245, 158, 11, 0.55); animation: ping-ring 1.8s ease-out infinite; }
+.anim-width { transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lift { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+.lift:hover { transform: translateY(-2px); box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.25); }
+.skeleton {
+  background: linear-gradient(90deg, var(--track) 25%, var(--surface-2) 50%, var(--track) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+/* diagonal stripes used on overdue bars */
+.stripes {
+  background-image: repeating-linear-gradient(135deg, rgba(239, 68, 68, 0.16) 0 6px, transparent 6px 12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* cards get a soft shadow in light mode so white-on-light stays distinct */
+.card { box-shadow: var(--card-shadow); }
+/* light status blocks (e.g. white "Belum selesai") need a visible edge on light surfaces */
+:root:not([data-theme="dark"]) [data-block] { box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.12); }

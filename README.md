@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MRA Group · Timeline Tracker
 
-## Getting Started
+Aplikasi tim untuk memantau project MRA Group. Setiap project punya beberapa agenda, dan setiap agenda punya task list. Setiap project juga ditandai dengan unit bisnis yang dibantunya (F&B, Retail, Media, …).
 
-First, run the development server:
+## Setup
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Buat project di [Supabase](https://supabase.com).
+2. Buka **SQL Editor** dan jalankan file di `supabase/migrations/` berurutan. Panduannya ada di [supabase/README.md](supabase/README.md). Jika ingin contoh data, lanjutkan dengan `supabase/seed.sql`.
+3. Salin `.env.example` ke `.env`. Isi `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` dari **Project Settings → API Keys**.
+4. Jalankan aplikasi:
+   ```bash
+   npm install
+   npm run dev
+   ```
+   Lalu buka http://localhost:3000
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Halaman
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Dashboard**: ringkasan angka, agenda minggu ini (termasuk yang terlambat), daftar eskalasi, dan progress per project.
+- **Calendar**: tampilan per bulan dengan kolom Week 1–Week 4 (Week 4 = tanggal 22 sampai akhir bulan), satu baris per project. Agenda tampil sebagai bar sesuai tanggalnya.
+  - Klik bar untuk membuka card agenda.
+  - Drag bar untuk menggeser tanggal, tarik ujung bar untuk mengubah durasi.
+  - Double-click area kosong di baris project untuk menambah agenda.
+- **Roadmap**: milestone setiap project dalam jendela 3 bulan.
+- **Projects**: tambah, edit, dan hapus project, termasuk memilih unit bisnis yang dibantu. Halaman detail tiap project berisi timeline dan daftar agendanya.
+- **Unit Bisnis**: tambah, ganti nama, dan hapus unit bisnis.
+- **Pengaturan**: warna dan label block agenda per status. Berlaku untuk seluruh tim.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**Card agenda** terbuka saat sebuah agenda diklik di halaman mana pun. Setiap perubahan di card tersimpan otomatis. Isinya:
+- Judul, tanggal, dan project agenda.
+- Checklist task. Klik kotak untuk mengganti status: ☐ belum → ✓ selesai → – pending.
+- Progress "Done x / y".
+- "Need to escalate to": satu atau beberapa nama (Bapak/Ibu …) sebagai tag yang bisa ditambah dan dihapus, serta catatan.
 
-## Learn More
+**Status block agenda:**
 
-To learn more about Next.js, take a look at the following resources:
+| Status | Kapan | Warna bawaan |
+|---|---|---|
+| Belum selesai | kondisi selain dua di bawah | putih |
+| Ada pending | minimal satu task berstatus pending | oranye |
+| Semua selesai | semua task sudah dicentang | hijau |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Warna dan label ketiga status ini bisa diubah di halaman Pengaturan.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Tema terang/gelap bisa diganti lewat tombol di kanan atas.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> Login belum ada. Siapa pun yang punya URL aplikasi bisa membaca dan mengubah data.

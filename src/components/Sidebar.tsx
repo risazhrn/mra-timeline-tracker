@@ -1,0 +1,171 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+import { ThemeToggle } from "./ThemeToggle";
+import { useTracker } from "./tracker-context";
+import { deadlineOf } from "@/lib/deadline";
+
+const ic = (d: ReactNode) => (
+  <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {d}
+  </svg>
+);
+
+const NAV = [
+  { href: "/", label: "Dashboard", icon: ic(<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>) },
+  { href: "/calendar", label: "Calendar", icon: ic(<><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 10h18" /></>) },
+  { href: "/roadmap", label: "Roadmap", icon: ic(<><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15M15 6v15" /></>) },
+  { href: "/projects", label: "Projects", icon: ic(<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />) },
+  { href: "/units", label: "Unit Bisnis", icon: ic(<><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></>) },
+  { href: "/settings", label: "Pengaturan", icon: ic(<><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>) },
+];
+
+const isActive = (path: string | null, href: string) =>
+  path !== null && (href === "/" ? path === "/" : path.startsWith(href));
+
+/** Count of unfinished agendas that are overdue or near their deadline, shown as a nav badge. */
+function useWarnCount() {
+  const { visibleAgendas, today } = useTracker();
+  if (!today) return 0;
+  return visibleAgendas.filter((a) => deadlineOf(a, today)).length;
+}
+
+function SideNav({ path }: { path: string | null }) {
+  const warn = useWarnCount();
+  return (
+    <nav className="flex flex-col gap-0.5">
+      {NAV.map((n) => {
+        const on = isActive(path, n.href);
+        return (
+          <Link
+            key={n.href}
+            href={n.href}
+            aria-current={on ? "page" : undefined}
+            className={`group relative flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] font-semibold transition ${
+              on ? "bg-accent text-on-accent shadow-md shadow-accent/25" : "text-muted hover:bg-surface-2 hover:text-ink"
+            }`}
+          >
+            <span className="transition-transform group-hover:scale-110">{n.icon}</span>
+            <span className="flex-1">{n.label}</span>
+            {n.href === "/roadmap" && warn > 0 && (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{warn}</span>
+            )}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function BottomNav({ path }: { path: string | null }) {
+  const warn = useWarnCount();
+  return (
+    <nav className="fixed inset-x-3 bottom-3 z-40 flex justify-around rounded-2xl border border-line bg-surface/90 p-1.5 shadow-xl backdrop-blur-md lg:hidden">
+      {NAV.map((n) => {
+        const on = isActive(path, n.href);
+        return (
+          <Link
+            key={n.href}
+            href={n.href}
+            aria-label={n.label}
+            aria-current={on ? "page" : undefined}
+            className={`relative grid h-11 flex-1 place-items-center rounded-xl transition ${on ? "bg-accent text-on-accent" : "text-muted"}`}
+          >
+            {n.icon}
+            {n.href === "/roadmap" && warn > 0 && <span className="absolute right-[22%] top-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-surface" />}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function UnitList() {
+  const { units, projects, unitFilter, setUnitFilter } = useTracker();
+  const opts = [{ id: "all", name: "Semua unit" }, ...units];
+  return (
+    <div className="flex flex-col gap-0.5">
+      {opts.map((u) => {
+        const on = unitFilter === u.id;
+        const count = u.id === "all" ? projects.length : projects.filter((p) => p.business_units.some((b) => b.id === u.id)).length;
+        return (
+          <button
+            key={u.id}
+            onClick={() => setUnitFilter(u.id)}
+            aria-pressed={on}
+            className={`flex h-8 items-center gap-2.5 rounded-lg px-3 text-left text-[13px] font-medium transition ${
+              on ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-surface-2 hover:text-ink"
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${on ? "bg-accent" : "bg-faint"}`} />
+            <span className="flex-1 truncate">{u.name}</span>
+            <span className="text-[11px] text-faint">{count}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function LiveDot() {
+  const { loaded } = useTracker();
+  return (
+    <span className="flex items-center gap-2 px-3 text-[11px] text-faint" title="Data diperbarui otomatis">
+      <span className={`h-1.5 w-1.5 rounded-full ${loaded ? "ping bg-emerald-500" : "bg-faint"}`} style={{ ["--ring" as string]: "rgba(16,185,129,.5)" }} />
+      Sinkron otomatis
+    </span>
+  );
+}
+
+function Shell({ path }: { path: string | null }) {
+  return (
+    <>
+      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col gap-6 border-r border-line bg-surface/80 px-3 py-5 backdrop-blur lg:flex">
+        <Link href="/" className="flex items-center gap-2.5 px-2">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-accent to-indigo-500 text-sm font-extrabold text-white shadow-md shadow-accent/30">
+            M
+          </span>
+          <span className="leading-tight">
+            <span className="block text-[13px] font-extrabold">MRA Group</span>
+            <span className="block text-[11px] text-muted">Timeline Tracker</span>
+          </span>
+        </Link>
+        <SideNav path={path} />
+        <div>
+          <div className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-widest text-faint">Membantu unit</div>
+          <UnitList />
+        </div>
+        <div className="flex-1" />
+        <LiveDot />
+        <ThemeToggle />
+      </aside>
+      <BottomNav path={path} />
+    </>
+  );
+}
+
+// usePathname() is request data on dynamic routes, so it must sit under <Suspense> (Next 16).
+function ActiveShell() {
+  return <Shell path={usePathname()} />;
+}
+
+export function Sidebar() {
+  return (
+    <Suspense fallback={<Shell path={null} />}>
+      <ActiveShell />
+    </Suspense>
+  );
+}
+
+/** Mobile-only top bar with the logo and theme toggle. */
+export function MobileTop() {
+  return (
+    <div className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-surface/85 px-4 py-2.5 backdrop-blur lg:hidden">
+      <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-accent to-indigo-500 text-xs font-extrabold text-white">M</span>
+      <span className="flex-1 text-[13px] font-extrabold">MRA Timeline</span>
+      <ThemeToggle compact />
+    </div>
+  );
+}
