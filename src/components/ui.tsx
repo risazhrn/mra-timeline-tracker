@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { BusinessUnit } from "@/lib/types";
 import { useTracker } from "./tracker-context";
 
@@ -70,50 +70,148 @@ export function PageHeader({
 
 export function Modal({
   title,
+  subtitle,
+  icon,
   onClose,
   children,
   footer,
   header,
-  wide,
+  size = "md",
 }: {
   title?: string;
+  subtitle?: ReactNode;
+  icon?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   /** replaces the default title bar */
   header?: ReactNode;
-  wide?: boolean;
+  size?: "sm" | "md" | "lg";
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // keep the page behind from scrolling while the modal is open
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
   }, [onClose]);
+
+  const width = { sm: "sm:max-w-sm", md: "sm:max-w-lg", lg: "sm:max-w-2xl" }[size];
 
   return (
     <div
-      className="backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`pop flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface text-ink shadow-2xl sm:max-h-[calc(100vh-2rem)] sm:rounded-2xl ${
-          wide ? "max-w-2xl" : "max-w-lg"
-        }`}
+        className={`pop flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface text-ink shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${width}`}
       >
+        {/* grab handle on mobile sheets */}
+        <span className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line sm:hidden" aria-hidden="true" />
         {header ?? (
-          <div className="flex items-center justify-between border-b border-line px-5 py-3">
-            <h2 className="text-[15px] font-bold">{title}</h2>
-            <IconButton label="Tutup" onClick={onClose}>
+          <div className="flex items-center gap-3 px-5 pb-3 pt-3 sm:pt-4">
+            {icon && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">{icon}</span>}
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-[15px] font-extrabold">{title}</h2>
+              {subtitle && <div className="truncate text-[11px] text-muted">{subtitle}</div>}
+            </div>
+            <IconButton label="Tutup" onClick={onClose} className="-mr-2 h-8 w-8">
               <Icon.X />
             </IconButton>
           </div>
         )}
-        <div className="flex-1 overflow-y-auto">{children}</div>
-        {footer && <div className="flex items-center gap-2 border-t border-line px-5 py-3">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {footer && (
+          <div className="flex items-center gap-2 border-t border-line bg-surface-2/60 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+// ---------- Confirm dialog (replaces window.confirm) ----------
+
+interface ConfirmReq {
+  title: string;
+  message?: ReactNode;
+  confirmLabel?: string;
+  danger?: boolean;
+  resolve: (ok: boolean) => void;
+}
+let confirmReq: ConfirmReq | null = null;
+const confirmSubs = new Set<() => void>();
+const emitConfirm = () => confirmSubs.forEach((f) => f());
+
+/** Promise-based confirmation, rendered by <ConfirmHost/> (mounted once in DataProvider). */
+export function askConfirm(opts: Omit<ConfirmReq, "resolve">): Promise<boolean> {
+  return new Promise((resolve) => {
+    confirmReq?.resolve(false);
+    confirmReq = { danger: true, confirmLabel: "Hapus", ...opts, resolve };
+    emitConfirm();
+  });
+}
+
+export function ConfirmHost() {
+  const req = useSyncExternalStore(
+    (cb) => {
+      confirmSubs.add(cb);
+      return () => confirmSubs.delete(cb);
+    },
+    () => confirmReq,
+    () => null,
+  );
+  if (!req) return null;
+  const close = (ok: boolean) => {
+    confirmReq = null;
+    emitConfirm();
+    req.resolve(ok);
+  };
+  return (
+    <div className="relative z-[60]">
+      <Modal
+        size="sm"
+        onClose={() => close(false)}
+        title={req.title}
+        header={
+          <div className="flex flex-col items-center gap-3 px-6 pb-2 pt-6 text-center">
+            <span className={`grid h-12 w-12 place-items-center rounded-full ${req.danger ? "bg-red-500/10 text-red-600 dark:text-red-400" : "bg-accent-soft text-accent-ink"}`}>
+              {req.danger ? <Icon.Trash className="h-5 w-5" /> : <Icon.Alert className="h-5 w-5" />}
+            </span>
+            <h2 className="text-[15px] font-extrabold">{req.title}</h2>
+          </div>
+        }
+        footer={
+          <>
+            <Button className="flex-1" onClick={() => close(false)} autoFocus>
+              Batal
+            </Button>
+            <Button className={`flex-1 ${req.danger ? "!bg-red-600 !text-white hover:!bg-red-700" : ""}`} variant="primary" onClick={() => close(true)}>
+              {req.confirmLabel}
+            </Button>
+          </>
+        }
+      >
+        {req.message && <p className="px-6 pb-5 text-center text-xs text-muted">{req.message}</p>}
+      </Modal>
+    </div>
+  );
+}
+
+/** Small uppercase section label used inside modals and forms. */
+export function SectionLabel({ children, extra }: { children: ReactNode; extra?: ReactNode }) {
+  return (
+    <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-faint">
+      <span className="flex-1">{children}</span>
+      {extra && <span className="normal-case tracking-normal">{extra}</span>}
     </div>
   );
 }
@@ -125,7 +223,7 @@ export const inputCls =
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
-    <label className="flex flex-col gap-1 text-xs font-semibold text-muted [&>*]:text-ink">
+    <label className="flex flex-col gap-1.5 text-[11px] font-bold uppercase tracking-wider text-faint [&>*]:normal-case [&>*]:tracking-normal [&>*]:text-ink">
       {label}
       {children}
       {hint && <span className="text-xs font-normal text-muted">{hint}</span>}
@@ -145,9 +243,13 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (c: 
           onClick={() => onChange(c)}
           aria-label={`Warna ${c}`}
           aria-pressed={value === c}
-          className={`h-8 w-8 rounded-full transition ${value === c ? "ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""}`}
+          className={`grid h-8 w-8 place-items-center rounded-full text-white transition hover:scale-110 ${
+            value === c ? "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""
+          }`}
           style={{ background: c }}
-        />
+        >
+          {value === c && <Icon.Check className="h-3.5 w-3.5" />}
+        </button>
       ))}
     </div>
   );
@@ -294,6 +396,8 @@ export const Icon = {
     </>,
   ),
   Alert: svg(<><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></>),
+  Calendar: svg(<><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 10h18" /></>),
+  Folder: svg(<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />),
   Clock: svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
   Moon: svg(<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />),
 };

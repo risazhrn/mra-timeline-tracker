@@ -17,7 +17,7 @@ import {
 import { TrackerContext, type AgendaDraft, type TrackerCtx } from "./tracker-context";
 import { AgendaCard } from "./AgendaCard";
 import { AgendaForm } from "./AgendaForm";
-import { Icon } from "./ui";
+import { ConfirmHost, Icon } from "./ui";
 
 const NOT_CONFIGURED =
   "Supabase belum dikonfigurasi: isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY di .env, lalu restart npm run dev.";
@@ -160,6 +160,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   return (
     <TrackerContext.Provider value={ctx}>
       {children}
+      <ConfirmHost />
       {open && <AgendaCard key={open.id} agenda={open} onClose={() => setOpenId(null)} />}
       {draft && (
         <AgendaForm

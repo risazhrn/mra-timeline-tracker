@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTracker } from "@/components/tracker-context";
-import { Button, Card, Empty, Icon, IconButton, Loading, PageHeader, inputCls } from "@/components/ui";
+import { askConfirm, Button, Card, Empty, Icon, IconButton, Loading, PageHeader, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { BusinessUnit } from "@/lib/types";
 
@@ -31,10 +31,13 @@ export default function UnitsPage() {
 
   async function remove(u: BusinessUnit) {
     const ps = usedBy(u);
-    const msg = ps.length
-      ? `Unit "${u.name}" masih ditandai di ${ps.length} project (${ps.map((p) => p.name).join(", ")}).\nHapus unit ini dan lepaskan dari project tersebut?`
-      : `Hapus unit "${u.name}"?`;
-    if (!confirm(msg)) return;
+    const ok = await askConfirm({
+      title: `Hapus unit "${u.name}"?`,
+      message: ps.length
+        ? `Masih dipakai di ${ps.length} project (${ps.map((p) => p.name).join(", ")}). Unit akan dilepas dari project tersebut.`
+        : "Unit ini belum dipakai project mana pun.",
+    });
+    if (!ok) return;
     await run(api.deleteUnit(u.id));
   }
 

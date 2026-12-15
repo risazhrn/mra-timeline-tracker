@@ -7,7 +7,7 @@ import { differenceInCalendarMonths, startOfMonth } from "date-fns";
 import { ProjectForm } from "@/components/ProjectForm";
 import { Roadmap, RoadmapLegend } from "@/components/Roadmap";
 import { useTracker } from "@/components/tracker-context";
-import { Button, Card, Empty, Icon, IconButton, Loading, UnitChips } from "@/components/ui";
+import { askConfirm, Button, Card, Empty, Icon, IconButton, Loading, UnitChips } from "@/components/ui";
 import { api } from "@/lib/api";
 import { agendaState, taskCounts } from "@/lib/status";
 import { blockStyle } from "@/lib/color";
@@ -40,12 +40,12 @@ export function ProjectDetail({ id }: { id: string }) {
   const months = Math.min(12, Math.max(3, differenceInCalendarMonths(toDate(last), first) + 1));
 
   async function removeProject() {
-    if (!confirm(`Hapus project "${project!.name}" beserta ${as.length} agenda dan semua task-nya?`)) return;
+    if (!(await askConfirm({ title: `Hapus project "${project!.name}"?`, message: `${as.length} agenda beserta semua task-nya ikut terhapus.` }))) return;
     if (await run(api.deleteProject(id))) router.push("/projects");
   }
 
   async function removeAgenda(agendaId: string, title: string) {
-    if (!confirm(`Hapus agenda "${title}" beserta semua task-nya?`)) return;
+    if (!(await askConfirm({ title: `Hapus agenda "${title}"?`, message: "Semua task di agenda ini ikut terhapus." }))) return;
     await run(api.deleteAgenda(agendaId));
   }
 
@@ -74,12 +74,6 @@ export function ProjectDetail({ id }: { id: string }) {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setEditing(true)}>
-              <Icon.Pencil /> Edit project
-            </Button>
-            <Button variant="danger" onClick={removeProject}>
-              <Icon.Trash /> Hapus
-            </Button>
             <Button variant="primary" onClick={() => newAgenda({ project_id: id })}>
               <Icon.Plus /> Agenda
             </Button>
