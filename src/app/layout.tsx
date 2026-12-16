@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import { DataProvider } from "@/components/DataProvider";
 import { MobileTop, Sidebar } from "@/components/Sidebar";
 import { themeInitScript } from "@/components/ThemeToggle";
+import { prefsInitScript } from "@/lib/prefs-script";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
@@ -16,10 +17,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // data-theme is set before paint by themeInitScript, so the server markup differs on purpose.
+    // data-theme and the per-device prefs (font size, colors, motion) are set before paint, so the server markup differs on purpose.
     <html lang="id" className={`${jakarta.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript + prefsInitScript }} />
       </head>
       <body className="min-h-full font-sans text-sm">
         <DataProvider>

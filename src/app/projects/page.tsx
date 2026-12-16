@@ -9,21 +9,25 @@ import { api } from "@/lib/api";
 import { agendaState, taskCounts } from "@/lib/status";
 import { fmt } from "@/lib/dates";
 import type { Project } from "@/lib/types";
+import { L } from "@/lib/i18n";
 
 export default function ProjectsPage() {
-  const { loaded, visibleProjects, agendas, run } = useTracker();
+  const { loaded, visibleProjects, agendas, removeLater } = useTracker();
   const [editing, setEditing] = useState<Project | "new" | null>(null);
 
   async function remove(p: Project, agendaCount: number) {
-    if (!(await askConfirm({ title: `Hapus project "${p.name}"?`, message: `${agendaCount} agenda beserta semua task-nya ikut terhapus.` }))) return;
-    await run(api.deleteProject(p.id));
+    if (!(await askConfirm({
+          title: L(`Hapus project "${p.name}"?`, `Delete project "${p.name}"?`),
+          message: L(`${agendaCount} agenda beserta semua task-nya ikut terhapus.`, `${agendaCount} agenda(s) and all their tasks will be deleted too.`),
+        }))) return;
+    removeLater({ ids: [p.id], message: L(`Project "${p.name}" dihapus`, `Project "${p.name}" deleted`), commit: () => api.deleteProject(p.id) });
   }
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Projects"
-        subtitle={`${visibleProjects.length} project`}
+        title={L("Project", "Projects")}
+        subtitle={L(`${visibleProjects.length} project`, `${visibleProjects.length} project${visibleProjects.length === 1 ? "" : "s"}`)}
         actions={
           <Button variant="primary" onClick={() => setEditing("new")}>
             <Icon.Plus /> Project
@@ -35,7 +39,7 @@ export default function ProjectsPage() {
       {!loaded ? (
         <Loading />
       ) : visibleProjects.length === 0 ? (
-        <Empty>Belum ada project. Klik &quot;+ Project&quot; untuk menambahkan.</Empty>
+        <Empty>{L('Belum ada project. Klik "+ Project" untuk menambahkan.', 'No projects yet. Click "+ Project" to add one.')}</Empty>
       ) : (
         <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
           {visibleProjects.map((p, i) => {
@@ -64,15 +68,15 @@ export default function ProjectsPage() {
                       <IconButton label={`Edit ${p.name}`} onClick={() => setEditing(p)} className="h-8 w-8">
                         <Icon.Pencil />
                       </IconButton>
-                      <IconButton label={`Hapus ${p.name}`} onClick={() => remove(p, as.length)} className="h-8 w-8 hover:text-red-600">
+                      <IconButton label={L(`Hapus ${p.name}`, `Delete ${p.name}`)} onClick={() => remove(p, as.length)} className="h-8 w-8 hover:text-red-600">
                         <Icon.Trash />
                       </IconButton>
                     </div>
                   </div>
-                  <p className="line-clamp-2 min-h-[2lh] text-xs text-muted">{p.description || "Tanpa deskripsi"}</p>
+                  <p className="line-clamp-2 min-h-[2lh] text-xs text-muted">{p.description || L("Tanpa deskripsi", "No description")}</p>
                   <UnitChips units={p.business_units} />
                   <div className="mt-auto flex flex-col gap-1.5">
-                    <div className="flex items-baseline justify-between text-[11px] text-muted">
+                    <div className="flex items-baseline justify-between text-[0.733rem] text-muted">
                       <span>
                         {as.length} agenda · {c.done}/{c.total} task
                       </span>
@@ -83,10 +87,14 @@ export default function ProjectsPage() {
                 </div>
                 <Link
                   href={`/projects/${p.id}`}
-                  className="flex items-center gap-2 border-t border-line bg-surface-2 px-4 py-2.5 text-[11px] transition hover:bg-accent-soft"
+                  className="flex items-center gap-2 border-t border-line bg-surface-2 px-4 py-2.5 text-[0.733rem] transition hover:bg-accent-soft"
                 >
                   <span className="min-w-0 flex-1 truncate text-muted">
-                    {next ? `Berikutnya: ${next.title} · ${fmt(next.start_date, "d MMM")}` : as.length ? "Semua agenda selesai" : "Belum ada agenda"}
+                    {next
+                      ? `${L("Berikutnya", "Next")}: ${next.title} · ${fmt(next.start_date, "d MMM")}`
+                      : as.length
+                        ? L("Semua agenda selesai", "All agendas done")
+                        : L("Belum ada agenda", "No agendas yet")}
                   </span>
                   <span className="shrink-0 font-bold text-accent">Timeline →</span>
                 </Link>

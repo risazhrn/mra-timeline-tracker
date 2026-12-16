@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { getPrefs, usePrefs } from "@/lib/prefs";
+import { L, setActiveLang, T } from "@/lib/i18n";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { toISO } from "@/lib/dates";
 import type { DbError, Result } from "@/lib/api";
@@ -14,20 +17,27 @@ import {
   type Project,
   type StatusStyle,
 } from "@/lib/types";
-import { TrackerContext, type AgendaDraft, type TrackerCtx } from "./tracker-context";
+import { TrackerContext, type AgendaDraft, type RemoveLater, type RunSuccess, type TrackerCtx } from "./tracker-context";
+import { toast, ToastHost } from "./Toast";
 import { AgendaCard } from "./AgendaCard";
 import { AgendaForm } from "./AgendaForm";
-import { ConfirmHost, Icon } from "./ui";
+import { ConfirmHost } from "./ui";
 
-const NOT_CONFIGURED =
-  "Supabase belum dikonfigurasi: isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY di .env, lalu restart npm run dev.";
+const NOT_CONFIGURED = () =>
+  L(
+    "Supabase belum dikonfigurasi: isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY di .env, lalu restart npm run dev.",
+    "Supabase is not configured: set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env, then restart npm run dev.",
+  );
 
 function describe(e: DbError) {
   if (e.code === "42501")
-    return "Akses ditolak database (permission denied). Jalankan file di supabase/migrations/ pada SQL Editor Supabase.";
-  if (e.code === "PGRST205") return "Tabel belum ada. Jalankan file di supabase/migrations/ pada SQL Editor Supabase.";
-  if (e.code === "23505") return "Nama tersebut sudah dipakai.";
-  if (e.code === "23514") return "Data tidak valid (nama/judul tidak boleh kosong, warna harus format #rrggbb).";
+    return L(
+      "Akses ditolak database (permission denied). Jalankan file di supabase/migrations/ pada SQL Editor Supabase.",
+      "Database access denied (permission denied). Run the files in supabase/migrations/ in the Supabase SQL Editor.",
+    );
+  if (e.code === "PGRST205") return L("Tabel belum ada. Jalankan file di supabase/migrations/ pada SQL Editor Supabase.", "Table missing. Run the files in supabase/migrations/ in the Supabase SQL Editor.");
+  if (e.code === "23505") return L("Nama tersebut sudah dipakai.", "That name is already taken.");
+  if (e.code === "23514") return L("Data tidak valid (nama/judul tidak boleh kosong, warna harus format #rrggbb).", "Invalid data (name/title can't be empty, color must be #rrggbb).");
   return e.message;
 }
 
@@ -56,11 +66,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
   });
   const [loaded, setLoaded] = useState(false);
   const [today, setToday] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(supabaseConfigured ? null : NOT_CONFIGURED);
   const [reloadKey, setReloadKey] = useState(0);
   const [unitFilter, setUnitFilter] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<AgendaDraft | null>(null);
+  /** ids removed optimistically and waiting for their undo window to pass */
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const pending = useRef(new Map<number, () => PromiseLike<Result>>());
+  const prefs = usePrefs();
+  const router = useRouter();
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
@@ -77,7 +91,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setToday(toISO(new Date()));
       setLoaded(true);
       const err = u.error ?? p.error ?? a.error;
-      if (err) return setError(describe(err));
+      if (err) return void toast({ message: describe(err), tone: "error", key: "load" });
       // Before migration 003, escalate_to is a text column: read it as a comma-separated list.
       const rawAgendas = a.data as (Omit<Agenda, "escalate_to"> & { escalate_to: unknown })[];
       const escalateAsList = rawAgendas.every((ag) => Array.isArray(ag.escalate_to));
@@ -102,11 +116,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
     };
   }, [reloadKey]);
 
-  // Stay in sync automatically: refetch when coming back to the tab and every 30s while it is visible
-  // (also rolls `today` over at midnight).
+  useEffect(() => {
+    if (!supabaseConfigured) toast({ message: NOT_CONFIGURED(), tone: "error", duration: 0, key: "config" });
+  }, []);
+
+  // Open the preferred start page when the app is launched on "/" (once per browser session).
+  useEffect(() => {
+    const start = getPrefs().startPage;
+    if (start !== "/" && window.location.pathname === "/" && !sessionStorage.getItem("started")) router.replace(start);
+    sessionStorage.setItem("started", "1");
+  }, [router]);
+
+  // Stay in sync automatically: refetch when coming back to the tab and every `syncSeconds` while it
+  // is visible (also rolls `today` over at midnight). 0 = only on focus.
   useEffect(() => {
     const onVisible = () => document.visibilityState === "visible" && reload();
-    const timer = window.setInterval(onVisible, 30_000);
+    const timer = prefs.syncSeconds > 0 ? window.setInterval(onVisible, prefs.syncSeconds * 1000) : undefined;
     window.addEventListener("focus", reload);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -114,14 +139,58 @@ export function DataProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", reload);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [reload]);
+  }, [reload, prefs.syncSeconds]);
+
+  // Deletes still inside their undo window are committed if the page is closed.
+  useEffect(() => {
+    const flush = () => pending.current.forEach((commit) => void commit());
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
 
   const run = useCallback(
-    async (p: PromiseLike<Result>) => {
+    async (p: PromiseLike<Result>, success?: RunSuccess) => {
       const { error } = await p;
-      if (error) setError(describe(error));
+      if (error) toast({ message: describe(error), tone: "error" });
+      else if (success) toast(typeof success === "string" ? { message: success } : success);
       reload();
       return !error;
+    },
+    [reload],
+  );
+
+  const removeLater = useCallback<RemoveLater>(
+    ({ ids, message, commit }) => {
+      const unhide = () =>
+        setHidden((h) => {
+          const n = new Set(h);
+          ids.forEach((id) => n.delete(id));
+          return n;
+        });
+      setHidden((h) => new Set([...h, ...ids]));
+      const timer = window.setTimeout(async () => {
+        pending.current.delete(timer);
+        const { error } = await commit();
+        if (error) {
+          toast({ message: describe(error), tone: "error" });
+          unhide();
+        }
+        reload();
+      }, 5000);
+      pending.current.set(timer, commit);
+      toast({
+        message,
+        duration: 5000,
+        action: {
+          label: T.undo(),
+          onClick: () => {
+            window.clearTimeout(timer);
+            pending.current.delete(timer);
+            unhide();
+            toast({ message: L("Penghapusan dibatalkan", "Delete undone"), tone: "info" });
+          },
+        },
+      });
     },
     [reload],
   );
@@ -132,33 +201,49 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const ctx = useMemo<TrackerCtx>(() => {
-    const projectById = new Map(data.projects.map((p) => [p.id, p]));
+    // Hide rows waiting in an undo window.
+    const units = data.units.filter((u) => !hidden.has(u.id));
+    const projects = data.projects
+      .filter((p) => !hidden.has(p.id))
+      .map((p) => (p.business_units.some((u) => hidden.has(u.id)) ? { ...p, business_units: p.business_units.filter((u) => !hidden.has(u.id)) } : p));
+    const agendas = data.agendas
+      .filter((a) => !hidden.has(a.id) && !hidden.has(a.project_id))
+      .map((a) => (a.tasks.some((t) => hidden.has(t.id)) ? { ...a, tasks: a.tasks.filter((t) => !hidden.has(t.id)) } : a));
+    const projectById = new Map(projects.map((p) => [p.id, p]));
     // A filter pointing at a deleted unit falls back to "all".
-    const filter = data.units.some((u) => u.id === unitFilter) ? unitFilter : "all";
-    const visibleProjects =
-      filter === "all" ? data.projects : data.projects.filter((p) => p.business_units.some((u) => u.id === filter));
+    const filter = units.some((u) => u.id === unitFilter) ? unitFilter : "all";
+    const visibleProjects = filter === "all" ? projects : projects.filter((p) => p.business_units.some((u) => u.id === filter));
     const visibleIds = new Set(visibleProjects.map((p) => p.id));
     return {
       ...data,
+      units,
+      projects,
+      agendas,
+      prefs,
       loaded,
       today,
       projectById,
       unitFilter: filter,
       setUnitFilter,
       visibleProjects,
-      visibleAgendas: data.agendas.filter((a) => visibleIds.has(a.project_id)),
+      visibleAgendas: agendas.filter((a) => visibleIds.has(a.project_id)),
       reload,
       run,
+      removeLater,
       mutateAgendas,
       openAgenda: setOpenId,
       newAgenda: (d = {}) => setDraft(d),
     };
-  }, [data, loaded, today, unitFilter, reload, run, mutateAgendas]);
+  }, [data, hidden, prefs, loaded, today, unitFilter, reload, run, removeLater, mutateAgendas]);
 
-  const open = openId ? data.agendas.find((a) => a.id === openId) : undefined;
+  const openRaw = openId && !hidden.has(openId) ? data.agendas.find((a) => a.id === openId) : undefined;
+  const open = openRaw && { ...openRaw, tasks: openRaw.tasks.filter((t) => !hidden.has(t.id)) };
 
+  setActiveLang(prefs.lang);
   return (
     <TrackerContext.Provider value={ctx}>
+      {/* Remount everything when the language changes, so every L() call renders again. */}
+      <Fragment key={prefs.lang}>
       {children}
       <ConfirmHost />
       {open && <AgendaCard key={open.id} agenda={open} onClose={() => setOpenId(null)} />}
@@ -172,17 +257,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }}
         />
       )}
-      {error && (
-        <div
-          role="alert"
-          className="fade-in fixed bottom-4 left-1/2 z-[60] flex w-[min(640px,calc(100%-2rem))] -translate-x-1/2 items-start gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg dark:border-red-800 dark:bg-red-950 dark:text-red-200"
-        >
-          <span className="flex-1">{error}</span>
-          <button onClick={() => setError(null)} aria-label="Tutup pesan" className="shrink-0 opacity-70 hover:opacity-100">
-            <Icon.X />
-          </button>
-        </div>
-      )}
+      <ToastHost />
+      </Fragment>
     </TrackerContext.Provider>
   );
 }

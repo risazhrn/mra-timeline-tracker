@@ -12,10 +12,13 @@ import { api } from "@/lib/api";
 import { agendaState, taskCounts } from "@/lib/status";
 import { blockStyle } from "@/lib/color";
 import { fmtRange, toDate } from "@/lib/dates";
+import { DEADLINE_CLS, deadlineOf } from "@/lib/deadline";
+import { Ring } from "@/components/DashboardWidgets";
+import { L } from "@/lib/i18n";
 
 export function ProjectDetail({ id }: { id: string }) {
   const router = useRouter();
-  const { loaded, today, projectById, agendas, statusStyles, openAgenda, newAgenda, run } = useTracker();
+  const { loaded, today, projectById, agendas, statusStyles, openAgenda, newAgenda, removeLater } = useTracker();
   const [editing, setEditing] = useState(false);
 
   if (!loaded || !today) return <Loading />;
@@ -23,9 +26,9 @@ export function ProjectDetail({ id }: { id: string }) {
   if (!project) {
     return (
       <Empty>
-        Project tidak ditemukan.{" "}
+        {L("Project tidak ditemukan.", "Project not found.")}{" "}
         <Link href="/projects" className="font-semibold text-accent hover:underline">
-          Kembali ke Projects
+          {L("Kembali ke Project", "Back to Projects")}
         </Link>
       </Empty>
     );
@@ -40,107 +43,112 @@ export function ProjectDetail({ id }: { id: string }) {
   const months = Math.min(12, Math.max(3, differenceInCalendarMonths(toDate(last), first) + 1));
 
   async function removeProject() {
-    if (!(await askConfirm({ title: `Hapus project "${project!.name}"?`, message: `${as.length} agenda beserta semua task-nya ikut terhapus.` }))) return;
-    if (await run(api.deleteProject(id))) router.push("/projects");
+    if (!(await askConfirm({
+          title: L(`Hapus project "${project!.name}"?`, `Delete project "${project!.name}"?`),
+          message: L(`${as.length} agenda beserta semua task-nya ikut terhapus.`, `${as.length} agenda(s) and all their tasks will be deleted too.`),
+        }))) return;
+    router.push("/projects");
+    removeLater({ ids: [id], message: L(`Project "${project!.name}" dihapus`, `Project "${project!.name}" deleted`), commit: () => api.deleteProject(id) });
   }
 
   async function removeAgenda(agendaId: string, title: string) {
-    if (!(await askConfirm({ title: `Hapus agenda "${title}"?`, message: "Semua task di agenda ini ikut terhapus." }))) return;
-    await run(api.deleteAgenda(agendaId));
+    if (!(await askConfirm({
+          title: L(`Hapus agenda "${title}"?`, `Delete agenda "${title}"?`),
+          message: L("Semua task di agenda ini ikut terhapus.", "All tasks in this agenda will be deleted too."),
+        }))) return;
+    removeLater({ ids: [agendaId], message: L(`Agenda "${title}" dihapus`, `Agenda "${title}" deleted`), commit: () => api.deleteAgenda(agendaId) });
   }
 
+  const dl = (a: (typeof as)[number]) => deadlineOf(a, today!);
+
   return (
-    <div className="fade-in flex flex-col gap-6">
-      <div>
-        <Link href="/projects" className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">
-          <Icon.ChevronLeft /> Projects
-        </Link>
-        <div className="mt-3 flex flex-wrap items-start gap-4">
-          <div className="min-w-60 flex-1">
-            <div className="flex items-center gap-3">
-              <span className="h-4 w-4 rounded" style={{ background: project.color }} />
-              <h1 className="text-lg font-extrabold tracking-tight">{project.name}</h1>
-            </div>
-            {project.description && <p className="mt-1 text-muted">{project.description}</p>}
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted">
-              {project.business_units.length ? (
-                <>
-                  Membantu: <UnitChips units={project.business_units} />
-                </>
-              ) : (
-                "Belum ditandai membantu unit bisnis mana"
-              )}
-              <span>· {c.pct}% selesai · {c.done}/{c.total} task</span>
+    <div className="flex flex-col gap-4">
+      <Link href="/projects" className="fade-in inline-flex w-fit items-center gap-1 text-[0.8rem] font-semibold text-muted transition hover:text-accent">
+        <Icon.ChevronLeft /> {L("Project", "Projects")}
+      </Link>
+
+      {/* project header */}
+      <section className="card fade-in overflow-hidden rounded-2xl border border-line bg-surface">
+        <span className="block h-1" style={{ background: project.color }} />
+        <div className="flex flex-wrap items-center gap-4 p-4">
+          <Ring pct={c.pct} color={project.color} size={52} />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-extrabold tracking-tight">{project.name}</h1>
+            {project.description && <p className="line-clamp-2 text-[0.8rem] text-muted">{project.description}</p>}
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[0.733rem] text-muted">
+              {project.business_units.length ? <UnitChips units={project.business_units} /> : <span>{L("Belum membantu unit mana pun", "Not supporting any unit yet")}</span>}
+              <span>
+                {as.length} agenda · {c.done}/{c.total} task
+              </span>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => newAgenda({ project_id: id })}>
+          <div className="flex w-full items-center gap-1 sm:w-auto">
+            <IconButton label={L("Edit project", "Edit project")} onClick={() => setEditing(true)}>
+              <Icon.Pencil />
+            </IconButton>
+            <IconButton label={L("Hapus project", "Delete project")} onClick={removeProject} className="hover:bg-red-500/10 hover:text-red-600">
+              <Icon.Trash />
+            </IconButton>
+            <Button variant="primary" className="ml-auto sm:ml-1" onClick={() => newAgenda({ project_id: id })}>
               <Icon.Plus /> Agenda
             </Button>
           </div>
         </div>
-      </div>
+      </section>
 
       {as.length > 0 && (
-        <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-            <h2 className="flex-1 font-semibold">Timeline</h2>
+        <Card className="fade-in overflow-hidden">
+          <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2.5">
+            <h2 className="flex-1 text-[0.867rem] font-bold">Timeline</h2>
             <RoadmapLegend />
           </div>
-          <Roadmap
-            from={first}
-            months={months}
-            projects={[project]}
-            agendas={as}
-            today={today}
-            onOpen={openAgenda}
-            linkProjects={false}
-          />
+          <Roadmap from={first} months={months} projects={[project]} agendas={as} today={today} onOpen={openAgenda} linkProjects={false} />
         </Card>
       )}
 
-      <Card className="overflow-hidden">
-        <div className="flex items-center gap-3 border-b border-line px-5 py-3">
-          <h2 className="flex-1 font-semibold">Agenda ({as.length})</h2>
+      <Card className="fade-in overflow-hidden">
+        <div className="flex items-center gap-3 border-b border-line px-4 py-2.5">
+          <h2 className="flex-1 text-[0.867rem] font-bold">Agenda</h2>
+          <span className="text-[0.733rem] text-muted">{as.length}</span>
         </div>
         {as.length === 0 ? (
-          <div className="p-5">
-            <Empty>Belum ada agenda. Klik &quot;+ Agenda&quot; untuk menambahkan.</Empty>
+          <div className="p-4">
+            <Empty>{L('Belum ada agenda. Klik "+ Agenda" untuk menambahkan.', 'No agendas yet. Click "+ Agenda" to add one.')}</Empty>
           </div>
         ) : (
-          <ul className="divide-y divide-line">
-            {as.map((a) => {
+          <ul className="stagger divide-y divide-line">
+            {as.map((a, i) => {
               const st = agendaState(a.tasks);
               const ac = taskCounts(a.tasks);
+              const d = dl(a);
               return (
-                <li key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                  <span className="shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold" style={blockStyle(statusStyles[st].color)}>
-                    {statusStyles[st].label}
-                  </span>
-                  <button onClick={() => openAgenda(a.id)} className="min-w-48 flex-1 text-left">
-                    <span className="block font-semibold hover:underline">{a.title}</span>
-                    <span className="block text-xs text-muted">
-                      {fmtRange(a.start_date, a.end_date)}
-                      {a.notes ? ` · ${a.notes}` : ""}
+                <li key={a.id} style={{ ["--i" as string]: i }} className="group flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface-2">
+                  <button onClick={() => openAgenda(a.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                    <span className="h-8 w-1 shrink-0 rounded-full border" style={blockStyle(statusStyles[st].color)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-[0.867rem] font-semibold group-hover:text-accent">{a.title}</span>
+                        {d && <span className={`shrink-0 rounded-full px-1.5 py-px text-[0.6rem] font-bold ${DEADLINE_CLS[d.level]}`}>{d.label}</span>}
+                      </span>
+                      <span className="block truncate text-[0.733rem] text-muted">
+                        {fmtRange(a.start_date, a.end_date)}
+                        {a.notes ? ` · ${a.notes}` : ""}
+                        {a.escalate_to.length ? ` · ${L("Eskalasi", "Escalate")}: ${a.escalate_to.join(", ")}` : ""}
+                      </span>
                     </span>
                   </button>
-                  {a.escalate_to.length > 0 && (
-                    <span className="flex items-center gap-1 text-xs font-medium text-orange-700 dark:text-orange-300">
-                      <Icon.Flag className="h-3.5 w-3.5" /> {a.escalate_to.join(", ")}
+                  <span className="hidden w-24 shrink-0 sm:block">
+                    <span className="mb-1 flex justify-between text-[0.667rem] text-muted">
+                      <span>{statusStyles[st].label}</span>
+                      <span className="font-bold text-ink">
+                        {ac.done}/{ac.total}
+                      </span>
                     </span>
-                  )}
-                  <span className="w-28 shrink-0">
-                    <span className="mb-1 block text-right text-xs font-semibold">
-                      Done {ac.done}/{ac.total}
-                    </span>
-                    <span className="block h-1.5 overflow-hidden rounded-full bg-track">
-                      <span className="anim-width block h-full rounded-full bg-green-600" style={{ width: `${ac.pct}%` }} />
+                    <span className="block h-1 overflow-hidden rounded-full bg-track">
+                      <span className="anim-width block h-full rounded-full bg-emerald-500" style={{ width: `${ac.pct}%` }} />
                     </span>
                   </span>
-                  <IconButton label={`Edit ${a.title}`} onClick={() => openAgenda(a.id)}>
-                    <Icon.Pencil />
-                  </IconButton>
-                  <IconButton label={`Hapus ${a.title}`} onClick={() => removeAgenda(a.id, a.title)} className="hover:text-red-600">
+                  <IconButton label={L(`Hapus ${a.title}`, `Delete ${a.title}`)} onClick={() => removeAgenda(a.id, a.title)} className="h-8 w-8 text-faint hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100">
                     <Icon.Trash />
                   </IconButton>
                 </li>
@@ -154,4 +162,3 @@ export function ProjectDetail({ id }: { id: string }) {
     </div>
   );
 }
-

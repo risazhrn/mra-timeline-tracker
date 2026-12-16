@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { BusinessUnit } from "@/lib/types";
 import { useTracker } from "./tracker-context";
+import { L, T } from "@/lib/i18n";
 
 // ---------- Buttons ----------
 
@@ -19,7 +20,7 @@ export function Button({ variant = "secondary", className = "", type = "button",
   return (
     <button
       type={type}
-      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold transition active:scale-[.97] disabled:opacity-50 ${variants[variant]} ${className}`}
+      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-[0.867rem] font-semibold transition active:scale-[.97] disabled:opacity-50 ${variants[variant]} ${className}`}
       {...props}
     />
   );
@@ -68,6 +69,9 @@ export function PageHeader({
   );
 }
 
+/** ids of open modals, oldest first */
+const modalStack: string[] = [];
+
 export function Modal({
   title,
   subtitle,
@@ -88,17 +92,21 @@ export function Modal({
   header?: ReactNode;
   size?: "sm" | "md" | "lg";
 }) {
+  const id = useId();
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    modalStack.push(id);
+    // Only the top-most modal reacts to Escape (e.g. a confirm dialog over the agenda card).
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && modalStack[modalStack.length - 1] === id && onClose();
     window.addEventListener("keydown", onKey);
     // keep the page behind from scrolling while the modal is open
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      modalStack.splice(modalStack.indexOf(id), 1);
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose]);
+  }, [onClose, id]);
 
   const width = { sm: "sm:max-w-sm", md: "sm:max-w-lg", lg: "sm:max-w-2xl" }[size];
 
@@ -119,10 +127,10 @@ export function Modal({
           <div className="flex items-center gap-3 px-5 pb-3 pt-3 sm:pt-4">
             {icon && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">{icon}</span>}
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-[15px] font-extrabold">{title}</h2>
-              {subtitle && <div className="truncate text-[11px] text-muted">{subtitle}</div>}
+              <h2 className="truncate text-[1rem] font-extrabold">{title}</h2>
+              {subtitle && <div className="truncate text-[0.733rem] text-muted">{subtitle}</div>}
             </div>
-            <IconButton label="Tutup" onClick={onClose} className="-mr-2 h-8 w-8">
+            <IconButton label={T.close()} onClick={onClose} className="-mr-2 h-8 w-8">
               <Icon.X />
             </IconButton>
           </div>
@@ -155,7 +163,7 @@ const emitConfirm = () => confirmSubs.forEach((f) => f());
 export function askConfirm(opts: Omit<ConfirmReq, "resolve">): Promise<boolean> {
   return new Promise((resolve) => {
     confirmReq?.resolve(false);
-    confirmReq = { danger: true, confirmLabel: "Hapus", ...opts, resolve };
+    confirmReq = { danger: true, confirmLabel: T.delete(), ...opts, resolve };
     emitConfirm();
   });
 }
@@ -186,13 +194,13 @@ export function ConfirmHost() {
             <span className={`grid h-12 w-12 place-items-center rounded-full ${req.danger ? "bg-red-500/10 text-red-600 dark:text-red-400" : "bg-accent-soft text-accent-ink"}`}>
               {req.danger ? <Icon.Trash className="h-5 w-5" /> : <Icon.Alert className="h-5 w-5" />}
             </span>
-            <h2 className="text-[15px] font-extrabold">{req.title}</h2>
+            <h2 className="text-[1rem] font-extrabold">{req.title}</h2>
           </div>
         }
         footer={
           <>
             <Button className="flex-1" onClick={() => close(false)} autoFocus>
-              Batal
+              {T.cancel()}
             </Button>
             <Button className={`flex-1 ${req.danger ? "!bg-red-600 !text-white hover:!bg-red-700" : ""}`} variant="primary" onClick={() => close(true)}>
               {req.confirmLabel}
@@ -209,7 +217,7 @@ export function ConfirmHost() {
 /** Small uppercase section label used inside modals and forms. */
 export function SectionLabel({ children, extra }: { children: ReactNode; extra?: ReactNode }) {
   return (
-    <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-faint">
+    <div className="mb-2 flex items-center gap-2 text-[0.733rem] font-bold uppercase tracking-wider text-faint">
       <span className="flex-1">{children}</span>
       {extra && <span className="normal-case tracking-normal">{extra}</span>}
     </div>
@@ -219,11 +227,11 @@ export function SectionLabel({ children, extra }: { children: ReactNode; extra?:
 // ---------- Form ----------
 
 export const inputCls =
-  "h-9 w-full rounded-lg border border-line bg-surface-2 px-3 text-[13px] text-ink outline-none transition placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent/25";
+  "h-9 w-full rounded-lg border border-line bg-surface-2 px-3 text-[0.867rem] text-ink outline-none transition placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent/25";
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
-    <label className="flex flex-col gap-1.5 text-[11px] font-bold uppercase tracking-wider text-faint [&>*]:normal-case [&>*]:tracking-normal [&>*]:text-ink">
+    <label className="flex flex-col gap-1.5 text-[0.733rem] font-bold uppercase tracking-wider text-faint [&>*]:normal-case [&>*]:tracking-normal [&>*]:text-ink">
       {label}
       {children}
       {hint && <span className="text-xs font-normal text-muted">{hint}</span>}
@@ -241,7 +249,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (c: 
           type="button"
           key={c}
           onClick={() => onChange(c)}
-          aria-label={`Warna ${c}`}
+          aria-label={L(`Warna ${c}`, `Color ${c}`)}
           aria-pressed={value === c}
           className={`grid h-8 w-8 place-items-center rounded-full text-white transition hover:scale-110 ${
             value === c ? "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""
@@ -264,7 +272,7 @@ export function UnitChips({ units, className = "" }: { units: BusinessUnit[]; cl
       {[...units]
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((u) => (
-          <span key={u.id} className="rounded-md bg-chip px-2 py-0.5 text-[11px] font-semibold text-chip-ink">
+          <span key={u.id} className="rounded-md bg-chip px-2 py-0.5 text-[0.733rem] font-semibold text-chip-ink">
             {u.name}
           </span>
         ))}
@@ -282,7 +290,7 @@ export function UnitPicker({
   selected: string[];
   onToggle: (id: string) => void;
 }) {
-  if (!units.length) return <span className="text-sm text-muted">Belum ada unit bisnis.</span>;
+  if (!units.length) return <span className="text-sm text-muted">{L("Belum ada unit bisnis.", "No business units yet.")}</span>;
   return (
     <span className="flex flex-wrap gap-2">
       {units.map((u) => {
@@ -309,7 +317,7 @@ export function UnitPicker({
 /** Global "Membantu unit" filter (shared by Dashboard, Calendar, Roadmap, Projects). */
 export function UnitFilter() {
   const { units, unitFilter, setUnitFilter } = useTracker();
-  const opts = [{ id: "all", name: "Semua unit" }, ...units];
+  const opts = [{ id: "all", name: T.allUnits() }, ...units];
   return (
     <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:hidden">
       {opts.map((u) => {
@@ -343,7 +351,7 @@ export function ProgressBar({ pct, color, className = "h-2" }: { pct: number; co
 
 export function Loading() {
   return (
-    <div className="flex flex-col gap-3" aria-label="Memuat data" role="status">
+    <div className="flex flex-col gap-3" aria-label={L("Memuat data", "Loading data")} role="status">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="skeleton h-20 rounded-2xl" />

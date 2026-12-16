@@ -3,12 +3,20 @@
 import { createContext, useContext } from "react";
 import type { Result } from "@/lib/api";
 import type { Agenda, AgendaState, BusinessUnit, Project, StatusStyle } from "@/lib/types";
+import type { Prefs } from "@/lib/prefs";
+import type { ToastOpts } from "./Toast";
 
 export interface AgendaDraft {
   project_id?: string;
   start_date?: string;
   end_date?: string;
 }
+
+/** Toast shown when a write succeeds: a message or full toast options. */
+export type RunSuccess = string | ToastOpts;
+
+/** Hide rows now, show an "Urungkan" toast, and run `commit` (the real delete) after 5s unless undone. */
+export type RemoveLater = (o: { ids: string[]; message: string; commit: () => PromiseLike<Result> }) => void;
 
 export interface TrackerCtx {
   units: BusinessUnit[];
@@ -33,8 +41,11 @@ export interface TrackerCtx {
   visibleAgendas: Agenda[];
 
   reload: () => void;
-  /** Await a write, surface its error, then refetch. Resolves true on success. */
-  run: (p: PromiseLike<Result>) => Promise<boolean>;
+  /** Await a write, toast its error (or `success`), then refetch. Resolves true on success. */
+  run: (p: PromiseLike<Result>, success?: RunSuccess) => Promise<boolean>;
+  removeLater: RemoveLater;
+  /** per-device settings (Pengaturan) */
+  prefs: Prefs;
   /** Optimistic local edit of agendas before the write lands. */
   mutateAgendas: (fn: (as: Agenda[]) => Agenda[]) => void;
 

@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { daysBetween, shiftISO, toISO } from "@/lib/dates";
 import { useTracker, type AgendaDraft } from "./tracker-context";
 import { Button, Field, Icon, Modal, inputCls } from "./ui";
+import { L, T } from "@/lib/i18n";
 
 /** "+ Agenda" form. On success the new agenda's card opens so tasks can be added right away. */
 export function AgendaForm({
@@ -32,12 +33,12 @@ export function AgendaForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.project_id) return setError("Pilih project dulu (buat project di halaman Projects).");
-    if (form.end_date < form.start_date) return setError("Tanggal selesai tidak boleh sebelum tanggal mulai.");
+    if (!form.project_id) return setError(L("Pilih project dulu (buat project di halaman Project).", "Pick a project first (create one on the Projects page)."));
+    if (form.end_date < form.start_date) return setError(L("Tanggal selesai tidak boleh sebelum tanggal mulai.", "End date can't be before the start date."));
     setSaving(true);
     const res = await api.createAgenda({ ...form, title: form.title.trim(), notes: form.notes.trim() || null });
     setSaving(false);
-    if (await run(Promise.resolve(res))) onCreated(res.data!.id);
+    if (await run(Promise.resolve(res), L(`Agenda "${form.title.trim()}" dibuat`, `Agenda "${form.title.trim()}" created`))) onCreated(res.data!.id);
   }
 
   const project = projects.find((p) => p.id === form.project_id);
@@ -45,25 +46,25 @@ export function AgendaForm({
 
   return (
     <Modal
-      title="Agenda baru"
-      subtitle="Task bisa ditambahkan setelah disimpan"
+      title={L("Agenda baru", "New agenda")}
+      subtitle={L("Task bisa ditambahkan setelah disimpan", "Tasks can be added after saving")}
       icon={<Icon.Calendar />}
       onClose={onClose}
       footer={
         <>
-          {error ? <p className="flex-1 text-[11px] font-semibold text-red-600 dark:text-red-400">{error}</p> : <span className="flex-1" />}
-          <Button onClick={onClose}>Batal</Button>
+          {error ? <p className="flex-1 text-[0.733rem] font-semibold text-red-600 dark:text-red-400">{error}</p> : <span className="flex-1" />}
+          <Button onClick={onClose}>{T.cancel()}</Button>
           <Button type="submit" form="agenda-form" variant="primary" disabled={saving || !form.title.trim()}>
-            {saving ? "Menyimpan…" : "Simpan"}
+            {saving ? T.saving() : T.save()}
           </Button>
         </>
       }
     >
       <form id="agenda-form" onSubmit={submit} className="flex flex-col gap-4 px-5 pb-5 pt-1">
-        <Field label="Judul agenda">
+        <Field label={L("Judul agenda", "Agenda title")}>
           <input
             className={inputCls}
-            placeholder="mis. UAT, Go Live 1"
+            placeholder={L("mis. UAT, Go Live 1", "e.g. UAT, Go Live 1")}
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
             required
@@ -82,7 +83,7 @@ export function AgendaForm({
               onChange={(e) => setForm({ ...form, project_id: e.target.value })}
               required
             >
-              {projects.length === 0 && <option value="">Belum ada project</option>}
+              {projects.length === 0 && <option value="">{L("Belum ada project", "No projects yet")}</option>}
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -92,7 +93,7 @@ export function AgendaForm({
           </span>
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Mulai">
+          <Field label={T.start()}>
             <input
               type="date"
               className={inputCls}
@@ -101,7 +102,7 @@ export function AgendaForm({
               required
             />
           </Field>
-          <Field label="Selesai">
+          <Field label={T.end()}>
             <input
               type="date"
               className={inputCls}
@@ -112,11 +113,11 @@ export function AgendaForm({
             />
           </Field>
         </div>
-        {days > 0 && <p className="-mt-2 text-[11px] text-muted">Durasi {days} hari</p>}
-        <Field label="Catatan">
+        {days > 0 && <p className="-mt-2 text-[0.733rem] text-muted">{L(`Durasi ${days} hari`, `${days} day${days === 1 ? "" : "s"}`)}</p>}
+        <Field label={T.notes()}>
           <input
             className={inputCls}
-            placeholder="Opsional, mis. Media + Retail"
+            placeholder={L("Opsional, mis. Media + Retail", "Optional, e.g. Media + Retail")}
             value={form.notes}
             onChange={(e) => setForm({ ...form, notes: e.target.value })}
           />

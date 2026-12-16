@@ -50,6 +50,22 @@
   color-scheme: dark;
 }
 
+/* ---------- per-device customization (src/lib/prefs.ts) ---------- */
+html[data-bg-light]:not([data-theme="dark"]) {
+  --bg: var(--user-bg-light);
+}
+html[data-bg-dark][data-theme="dark"] {
+  --bg: var(--user-bg-dark);
+}
+html[data-accent] {
+  --accent: var(--user-accent);
+  --on-accent: var(--user-on-accent);
+  --accent-soft: color-mix(in srgb, var(--user-accent) 14%, var(--surface));
+  --accent-ink: color-mix(in srgb, var(--user-accent) 70%, var(--ink));
+  --today: color-mix(in srgb, var(--user-accent) 6%, var(--surface));
+  --glow: color-mix(in srgb, var(--user-accent) 16%, transparent);
+}
+
 @theme inline {
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
   --color-bg: var(--bg);
@@ -130,7 +146,19 @@ button:not(:disabled) {
   to { opacity: 1; }
 }
 
+@keyframes shrink-x {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.toast-timer { animation: shrink-x linear both; }
+
 .fade-in { animation: fade-in 0.35s ease both; }
+/* opacity-only entrance for elements that are positioned/hovered with transforms */
+@keyframes appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.appear { animation: appear 0.45s ease both; }
 /* stagger children: set style={{"--i": n}} on each */
 .stagger > * { animation: fade-in 0.4s ease both; animation-delay: calc(var(--i, 0) * 45ms); }
 .pop { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -152,6 +180,10 @@ button:not(:disabled) {
   background-image: repeating-linear-gradient(135deg, rgba(239, 68, 68, 0.16) 0 6px, transparent 6px 12px);
 }
 
+/* motion setting: "reduced" keeps quick transitions but drops keyframe animations; "off" drops both.
+   The OS "reduce motion" preference always wins. */
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before { animation: none !important; }
+html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

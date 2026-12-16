@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "./ui";
+import { L } from "@/lib/i18n";
 
 /**
  * Names as removable tags. Enter or comma adds the typed name, × removes one,
@@ -32,17 +33,17 @@ export function TagInput({
   }
 
   return (
-    <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2 py-1.5 transition focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25">
+    <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2 py-1.5 transition focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25">
       {value.map((name) => (
         <span
           key={name}
-          className="inline-flex items-center gap-1 rounded-md bg-chip py-0.5 pl-2 pr-0.5 text-[13px] font-medium text-chip-ink"
+          className="pop inline-flex items-center gap-1 rounded-md bg-accent-soft py-0.5 pl-2 pr-0.5 text-[0.8rem] font-semibold text-accent-ink"
         >
           {name}
           <button
             type="button"
             onClick={() => onChange(value.filter((v) => v !== name))}
-            aria-label={`Hapus ${name}`}
+            aria-label={L(`Hapus ${name}`, `Remove ${name}`)}
             className="grid h-6 w-6 place-items-center rounded opacity-70 hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/10"
           >
             <Icon.X className="h-3.5 w-3.5" />
@@ -51,8 +52,8 @@ export function TagInput({
       ))}
       <input
         aria-label={label}
-        className="h-7 min-w-32 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-faint"
-        placeholder={value.length ? "Tambah nama…" : placeholder}
+        className="h-7 min-w-32 flex-1 bg-transparent px-1 text-[0.867rem] outline-none placeholder:text-faint"
+        placeholder={value.length ? L("Tambah nama…", "Add name…") : placeholder}
         value={draft}
         onChange={(e) => {
           const v = e.target.value;
