@@ -392,6 +392,8 @@ export const Icon = {
   ChevronRight: svg(<path d="M9 18l6-6-6-6" />),
   Plus: svg(<path d="M12 5v14M5 12h14" />),
   X: svg(<path d="M18 6L6 18M6 6l12 12" />),
+  LogOut: svg(<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />),
+  Lock: svg(<><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>),
   Check: svg(<path d="M5 12l5 5L20 7" />, 3),
   Minus: svg(<path d="M6 12h12" />, 3),
   Flag: svg(<path d="M4 22V4h13l-2 4 2 4H4" />),

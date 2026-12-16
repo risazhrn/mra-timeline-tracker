@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ThemeToggle } from "./ThemeToggle";
+import { useAuth } from "./AuthProvider";
+import { Icon } from "./ui";
 import { useTracker } from "./tracker-context";
 import { deadlineOf } from "@/lib/deadline";
 import { L, T } from "@/lib/i18n";
@@ -16,9 +18,7 @@ const ic = (d: ReactNode) => (
 
 const NAV = () => [
   { href: "/", label: "Dashboard", icon: ic(<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>) },
-  { href: "/calendar", label: L("Kalender", "Calendar"), icon: ic(<><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 10h18" /></>) },
   { href: "/roadmap", label: "Roadmap", icon: ic(<><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15M15 6v15" /></>) },
-  { href: "/projects", label: L("Project", "Projects"), icon: ic(<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />) },
   { href: "/units", label: L("Unit Bisnis", "Business units"), icon: ic(<><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></>) },
   { href: "/settings", label: L("Pengaturan", "Settings"), icon: ic(<><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>) },
 ];
@@ -126,6 +126,35 @@ function LiveDot() {
   );
 }
 
+/** Signed-in user + sign-out button. */
+function Account() {
+  const { displayName, email, signOut } = useAuth();
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface-2 py-2 pl-3 pr-1.5">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-[0.8rem] font-extrabold text-accent-ink">
+        {displayName.charAt(0).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate text-[0.8rem] font-bold" title={displayName}>
+          {displayName}
+        </span>
+        <span className="block truncate text-[0.667rem] text-muted" title={email}>
+          {L("Admin", "Admin")}
+          {displayName !== email && ` · ${email}`}
+        </span>
+      </span>
+      <button
+        onClick={signOut}
+        title={L("Keluar", "Sign out")}
+        aria-label={L("Keluar", "Sign out")}
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-red-500/10 hover:text-red-600"
+      >
+        <Icon.LogOut />
+      </button>
+    </div>
+  );
+}
+
 function Shell({ path }: { path: string | null }) {
   return (
     <>
@@ -147,6 +176,7 @@ function Shell({ path }: { path: string | null }) {
         <div className="flex-1" />
         <LiveDot />
         <ThemeToggle />
+        <Account />
       </aside>
       <BottomNav path={path} />
     </>
@@ -166,13 +196,27 @@ export function Sidebar() {
   );
 }
 
-/** Mobile-only top bar with the logo and theme toggle. */
+function MobileSignOut() {
+  const { signOut } = useAuth();
+  return (
+    <button
+      onClick={signOut}
+      aria-label={L("Keluar", "Sign out")}
+      className="grid h-9 w-9 place-items-center rounded-full border border-line bg-surface-2 text-muted transition hover:text-red-600"
+    >
+      <Icon.LogOut />
+    </button>
+  );
+}
+
+/** Mobile-only top bar with the logo, theme toggle and sign-out. */
 export function MobileTop() {
   return (
     <div className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-surface/85 px-4 py-2.5 backdrop-blur lg:hidden">
       <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-accent to-indigo-500 text-xs font-extrabold text-white">M</span>
       <span className="flex-1 text-[0.867rem] font-extrabold">MRA Timeline</span>
       <ThemeToggle compact />
+      <MobileSignOut />
     </div>
   );
 }

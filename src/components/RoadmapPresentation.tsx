@@ -6,13 +6,13 @@ import type { Agenda, Project } from "@/lib/types";
 import { taskCounts } from "@/lib/status";
 import { deadlineOf } from "@/lib/deadline";
 import { fmt, fmtDate } from "@/lib/dates";
-import { Roadmap, RoadmapLegend } from "./Roadmap";
+import { MonthStepper, Roadmap, RoadmapLegend } from "./Roadmap";
 import { Icon, IconButton } from "./ui";
 import { L, T } from "@/lib/i18n";
 
 /** Unscaled layout of the presentation roadmap; it is then scaled to fill the screen. */
 const LABEL_W = 300;
-const MONTH_W = 200;
+const MONTH_W = 240; // room for the Week 1–4 labels
 const MIN_S = 0.5;
 const MAX_S = 3;
 const clampS = (s: number) =>
@@ -119,6 +119,7 @@ export function RoadmapPresentation({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('[role="dialog"]')) return; // agenda card open
+      if ((e.target as HTMLElement).tagName === "INPUT") return; // typing in the month field
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowLeft") onShift(-1);
       else if (e.key === "ArrowRight") onShift(1);
@@ -182,20 +183,13 @@ export function RoadmapPresentation({
             <Icon.ChevronRight />
           </IconButton>
         </div>
-        <div className="flex rounded-full border border-line bg-surface-2 p-0.5">
-          {[1, 3, 6, 12].map((m) => (
-            <button
-              key={m}
-              onClick={() => {
-                onMonths(m);
-                setManual(null);
-              }}
-              className={`h-7 rounded-full px-2.5 text-[0.733rem] font-bold transition ${months === m ? "bg-accent text-on-accent" : "text-muted hover:text-ink"}`}
-            >
-              {T.months(m)}
-            </button>
-          ))}
-        </div>
+        <MonthStepper
+          value={months}
+          onChange={(m) => {
+            onMonths(m);
+            setManual(null);
+          }}
+        />
         <div className="flex items-center gap-1 rounded-full border border-line bg-surface-2 p-0.5">
           <button
             onClick={() => setZ(zoom - 0.1)}

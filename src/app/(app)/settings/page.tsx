@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { MonthStepper } from "@/components/Roadmap";
 import { StatusColorEditor } from "@/components/StatusColorEditor";
 import { setTheme, useTheme } from "@/components/ThemeToggle";
 import { toast } from "@/components/Toast";
@@ -365,16 +366,15 @@ function DefaultsTab() {
         <Seg
           options={[
             { value: "/", label: "Dashboard" },
-            { value: "/calendar", label: L("Kalender", "Calendar") },
             { value: "/roadmap", label: "Roadmap" },
-            { value: "/projects", label: L("Project", "Projects") },
+            { value: "/units", label: L("Unit Bisnis", "Business units") },
           ]}
           value={prefs.startPage}
           onChange={(v) => save({ startPage: v })}
         />
       </Row>
       <Row label={L("Rentang roadmap", "Roadmap range")}>
-        <Seg options={[1, 3, 6, 12].map((m) => ({ value: m, label: L(`${m} bulan`, `${m} month${m === 1 ? "" : "s"}`) }))} value={prefs.roadmapMonths} onChange={(v) => save({ roadmapMonths: v })} />
+        <MonthStepper value={prefs.roadmapMonths} onChange={(v) => save({ roadmapMonths: v })} />
       </Row>
       <Row label={L("Timeline dashboard", "Dashboard timeline")}>
         <Seg options={[14, 21, 28].map((d) => ({ value: d, label: L(`${d / 7} minggu`, `${d / 7} weeks`) }))} value={prefs.dashDays} onChange={(v) => save({ dashDays: v })} />

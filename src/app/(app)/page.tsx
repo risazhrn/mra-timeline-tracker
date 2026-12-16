@@ -229,7 +229,7 @@ export default function DashboardPage() {
                 <Empty>
                   {L("Belum ada project.", "No projects yet.")}{" "}
                   <Link
-                    href="/projects"
+                    href="/roadmap?new=project"
                     className="font-semibold text-accent hover:underline"
                   >
                     {L("Buat project", "Create a project")}
@@ -240,7 +240,7 @@ export default function DashboardPage() {
                   {projectRows.map(({ p, c, next, warn, n }, i) => (
                     <Link
                       key={p.id}
-                      href={`/projects/${p.id}`}
+                      href={`/roadmap/projects/${p.id}`}
                       style={{ ["--i" as string]: i }}
                       className="lift group flex items-center gap-3 rounded-xl border border-line bg-surface-2 p-3"
                     >

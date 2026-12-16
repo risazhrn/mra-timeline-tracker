@@ -1,9 +1,9 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { getPrefs, usePrefs } from "@/lib/prefs";
-import { L, setActiveLang, T } from "@/lib/i18n";
+import { L, T } from "@/lib/i18n";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { toISO } from "@/lib/dates";
 import type { DbError, Result } from "@/lib/api";
@@ -18,22 +18,17 @@ import {
   type StatusStyle,
 } from "@/lib/types";
 import { TrackerContext, type AgendaDraft, type RemoveLater, type RunSuccess, type TrackerCtx } from "./tracker-context";
-import { toast, ToastHost } from "./Toast";
+import { toast } from "./Toast";
+import { useAuth } from "./AuthProvider";
 import { AgendaCard } from "./AgendaCard";
 import { AgendaForm } from "./AgendaForm";
-import { ConfirmHost } from "./ui";
 
-const NOT_CONFIGURED = () =>
-  L(
-    "Supabase belum dikonfigurasi: isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY di .env, lalu restart npm run dev.",
-    "Supabase is not configured: set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env, then restart npm run dev.",
-  );
 
 function describe(e: DbError) {
   if (e.code === "42501")
     return L(
-      "Akses ditolak database (permission denied). Jalankan file di supabase/migrations/ pada SQL Editor Supabase.",
-      "Database access denied (permission denied). Run the files in supabase/migrations/ in the Supabase SQL Editor.",
+      "Akses ditolak database (permission denied). Pastikan migrasi di supabase/migrations/ sudah dijalankan dan akun ini terdaftar sebagai admin (tabel profiles).",
+      "Database access denied (permission denied). Make sure the migrations in supabase/migrations/ have run and this account is an admin (profiles table).",
     );
   if (e.code === "PGRST205") return L("Tabel belum ada. Jalankan file di supabase/migrations/ pada SQL Editor Supabase.", "Table missing. Run the files in supabase/migrations/ in the Supabase SQL Editor.");
   if (e.code === "23505") return L("Nama tersebut sudah dipakai.", "That name is already taken.");
@@ -74,12 +69,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const pending = useRef(new Map<number, () => PromiseLike<Result>>());
   const prefs = usePrefs();
+  // Data is fetched only with a session (the pages render without one, hidden by AuthGate).
+  const userId = useAuth().session?.user.id ?? null;
   const router = useRouter();
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
   useEffect(() => {
-    if (!supabaseConfigured) return;
+    if (!supabaseConfigured || !userId) return;
     let cancelled = false;
     Promise.all([
       supabase.from("business_units").select("*").order("name"),
@@ -114,18 +111,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
-
-  useEffect(() => {
-    if (!supabaseConfigured) toast({ message: NOT_CONFIGURED(), tone: "error", duration: 0, key: "config" });
-  }, []);
+  }, [reloadKey, userId]);
 
   // Open the preferred start page when the app is launched on "/" (once per browser session).
   useEffect(() => {
+    if (!userId) return;
     const start = getPrefs().startPage;
     if (start !== "/" && window.location.pathname === "/" && !sessionStorage.getItem("started")) router.replace(start);
     sessionStorage.setItem("started", "1");
-  }, [router]);
+  }, [router, userId]);
 
   // Stay in sync automatically: refetch when coming back to the tab and every `syncSeconds` while it
   // is visible (also rolls `today` over at midnight). 0 = only on focus.
@@ -239,13 +233,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const openRaw = openId && !hidden.has(openId) ? data.agendas.find((a) => a.id === openId) : undefined;
   const open = openRaw && { ...openRaw, tasks: openRaw.tasks.filter((t) => !hidden.has(t.id)) };
 
-  setActiveLang(prefs.lang);
   return (
     <TrackerContext.Provider value={ctx}>
-      {/* Remount everything when the language changes, so every L() call renders again. */}
-      <Fragment key={prefs.lang}>
       {children}
-      <ConfirmHost />
       {open && <AgendaCard key={open.id} agenda={open} onClose={() => setOpenId(null)} />}
       {draft && (
         <AgendaForm
@@ -257,8 +247,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }}
         />
       )}
-      <ToastHost />
-      </Fragment>
     </TrackerContext.Provider>
   );
 }

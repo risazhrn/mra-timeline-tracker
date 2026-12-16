@@ -50,6 +50,15 @@ export const DEFAULT_PREFS: Prefs = {
   motion: "full",
 };
 
+/** Roadmap range limits (months). The UI offers MONTH_PRESETS; the detail page may pick up to MONTHS_MAX. */
+export const MONTH_PRESETS = [1, 3, 6, 12];
+export const MONTHS_MIN = 1;
+export const MONTHS_MAX = 24;
+export const clampMonths = (n: number) => Math.max(MONTHS_MIN, Math.min(MONTHS_MAX, Math.round(n) || MONTHS_MIN));
+
+/** Pages that can be the start page; older values (/calendar, /projects) fall back to the default. */
+export const START_PAGES = ["/", "/roadmap", "/units", "/settings"];
+
 export const PREFS_KEY = "prefs";
 const KEY = PREFS_KEY;
 const EVENT = "prefschange";
@@ -58,7 +67,10 @@ let cache: Prefs | null = null;
 function load(): Prefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;
-    return { ...DEFAULT_PREFS, ...raw, dash: { ...DEFAULT_PREFS.dash, ...raw.dash } };
+    const p = { ...DEFAULT_PREFS, ...raw, dash: { ...DEFAULT_PREFS.dash, ...raw.dash } };
+    if (!START_PAGES.includes(p.startPage)) p.startPage = DEFAULT_PREFS.startPage;
+    if (!MONTH_PRESETS.includes(p.roadmapMonths)) p.roadmapMonths = DEFAULT_PREFS.roadmapMonths;
+    return p;
   } catch {
     return DEFAULT_PREFS;
   }
